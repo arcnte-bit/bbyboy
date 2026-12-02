@@ -1,0 +1,51 @@
+name: Batch BOM Windows x64 test
+
+on:
+  push:
+    branches: [test/windows-batch-bom-88849afb4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 88849afb41cddcecc3ad5315ee9f3f242b207a0a
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Rust toolchain
+        run: rustup toolchain install --profile minimal --no-self-update
+      - name: Build and package
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $true
+          $source = git rev-parse HEAD
+          if ($source -ne '88849afb41cddcecc3ad5315ee9f3f242b207a0a') { throw 'Unexpected source revision' }
+          $hostTriple = (rustc -vV | Select-String '^host: ').Line
+          if ($hostTriple -ne 'host: x86_64-pc-windows-msvc') { throw "Unexpected toolchain: $hostTriple" }
+          cargo build --release --locked -p aurora-viewer --features xr-static-loader
+          $dir = 'Aurora-Viewer-88849afb4-windows-x64'
+          ./scripts/package.ps1 -Exe target/release/aurora-viewer.exe -Out $dir
+          $version = (& "./$dir/aurora-viewer.exe" --version | Out-String).Trim()
+          @("Source commit: $source", "Executable version: $version", "Toolchain: $hostTriple") |
+            Set-Content -LiteralPath "$dir/BUILD.txt"
+          Compress-Archive -Path $dir -DestinationPath "$dir.zip"
+          $hash = (Get-FileHash -LiteralPath "$dir.zip" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $dir.zip" | Set-Content -LiteralPath "$dir.zip.sha256" -Encoding utf8NoBOM
+          "Package: $dir.zip" >> $env:GITHUB_STEP_SUMMARY
+          "SHA-256: $hash" >> $env:GITHUB_STEP_SUMMARY
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: Aurora-Viewer-88849afb4-windows-x64-test
+          path: |
+            Aurora-Viewer-88849afb4-windows-x64.zip
+            Aurora-Viewer-88849afb4-windows-x64.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 7
