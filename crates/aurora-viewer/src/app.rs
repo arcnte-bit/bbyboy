@@ -273,6 +273,7 @@ mod photo_gaze;
 pub(crate) use gpu_stall::withdraw_all as withdraw_gpu_notices;
 mod autotune;
 mod avatar_align;
+mod batch_tattoos;
 mod debug_settings;
 mod draw_stepping;
 mod graphics_start;
@@ -1550,6 +1551,7 @@ pub struct App {
     shape_ui: crate::shape_editor::State,
     shape_camera: Option<Camera>,
     physics_ui: crate::physics_editor::State,
+    batch_tattoos: Option<batch_tattoos::Batch>,
     wearable_ui: crate::wearable_editor::State,
     /// Our own bakes on a grid that does not bake (local_bakes.rs).
     local_bakes: crate::local_bakes::LocalBakes,
@@ -2798,6 +2800,7 @@ impl App {
             inventory_drag: Default::default(),
             task_notecards: Default::default(),
             demo_documents: Default::default(),
+            batch_tattoos: None,
             script_editors: Default::default(),
             script_recovery: Default::default(),
             demo_script_sources: Default::default(),
@@ -3407,13 +3410,18 @@ impl App {
                 return;
             }
             if let NetCommand::CreateInventoryWearable {
+                request,
                 parent,
                 kind,
                 name,
                 permissions,
-                ..
+                data,
             } = &cmd
             {
+                if let Some(request) = request {
+                    self.demo_create_batch_tattoo(*request, *parent, name, data, permissions.unwrap_or_default());
+                    return;
+                }
                 self.send(NetCommand::CreateInventoryItem {
                     parent: *parent,
                     kind: aurora_net::inventory::operations::NewItem::Wearable(*kind),
@@ -4058,6 +4066,7 @@ impl App {
     }
 
     fn back_to_login(&mut self, error: Option<String>) {
+        self.interrupt_batch_tattoos();
         // FSFloaterPoseStand::onClose for the departing account: its AO back on
         // before the settings are saved and the account state replaced
         self.close_pose_stand();
@@ -4453,6 +4462,10 @@ impl App {
                 self.world.inventory.add_items(vec![item]);
                 self.show_uploaded(id, cost);
             }
+            return;
+        }
+        if let NetEvent::WearableCreated { request, result } = ev {
+            self.batch_tattoo_completed(request, result);
             return;
         }
         if let NetEvent::InventoryCreated(item) = ev {
@@ -22411,6 +22424,7 @@ impl App {
                 self.show_task_notecards(&ctx, &p);
                 self.show_scripts(&ctx, &p);
                 self.show_script_recovery(&ctx, &p);
+                self.show_batch_tattoos(&ctx, &p);
                 for action in ui::inventory::task_drop::confirm(&ctx, &p, &mut self.task_transfer) {
                     self.apply_inventory_action(action);
                 }
@@ -25782,6 +25796,9 @@ impl ApplicationHandler for App {
             }
             if let Ok(view) = std::env::var("AURORA_DEMO_INVENTORY") {
                 crate::world::inventory::demo::seed(&mut self.world.inventory, self.world.agent_id);
+                if view == "batch-tattoos" {
+                    self.seed_batch_tattoo_demo();
+                }
                 if matches!(view.as_str(), "offer-unsent" | "offer-sent" | "offer-uncertain") {
                     let original = uuid::Uuid::from_u128(8109);
                     self.panels.inventory = true;

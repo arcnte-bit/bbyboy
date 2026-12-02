@@ -78,6 +78,29 @@ pub fn create_with_permissions(
     owner: Uuid,
     rights: aurora_net::inventory::upload::Permissions,
 ) -> Result<Vec<u8>, String> {
+    create_asset(kind, name, owner, rights, None)
+}
+
+/// Keep unused slots from the wearable template and write the editor's RGB
+/// channels explicitly, since driver parameters are omitted by the template.
+pub(crate) fn create_tattoo(
+    name: &str,
+    owner: Uuid,
+    rights: aurora_net::inventory::upload::Permissions,
+    slot: u8,
+    asset: Uuid,
+) -> Result<Vec<u8>, String> {
+    debug_assert!([26, 27, 28].contains(&slot));
+    create_asset(14, name, owner, rights, Some((slot, asset)))
+}
+
+fn create_asset(
+    kind: u8,
+    name: &str,
+    owner: Uuid,
+    rights: aurora_net::inventory::upload::Permissions,
+    texture_override: Option<(u8, Uuid)>,
+) -> Result<Vec<u8>, String> {
     let Some(kind_name) = TYPES.get(kind as usize) else {
         return Err(aurora_i18n::tr!("world-inventory-wearable-unknown-clothing-type").into());
     };
@@ -98,6 +121,11 @@ pub fn create_with_permissions(
                 .or_insert_with(|| el.attr("value_default").and_then(|s| s.parse().ok()).unwrap_or(0.0));
         }
         stack.extend(el.elements());
+    }
+    if texture_override.is_some()
+        && let Some(channels) = crate::wearable_editor::color_params(kind)
+    {
+        params.extend(channels.map(|id| (id, 1.0)));
     }
     let version = xml
         .attr("wearable_definition_version")
@@ -133,9 +161,11 @@ pub fn create_with_permissions(
         16 => &[29, 30, 31, 32, 33, 34, 35, 36, 37, 38, 39],
         _ => &[],
     };
-    let texture = default_texture(kind);
     out.push_str(&format!("textures {}\n", indices.len()));
     for index in indices {
+        let texture = texture_override
+            .filter(|(slot, _)| slot == index)
+            .map_or_else(|| default_texture(kind), |(_, asset)| asset);
         out.push_str(&format!("{index} {texture}\n"));
     }
     Ok(out.into_bytes())

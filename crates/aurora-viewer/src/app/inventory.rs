@@ -602,6 +602,7 @@ impl App {
                             self.settings.inventory.creation_permissions.wearables.permissions(),
                         ) {
                             Ok(data) => self.send(NetCommand::CreateInventoryWearable {
+                                request: None,
                                 parent,
                                 kind,
                                 name,
@@ -624,6 +625,7 @@ impl App {
                     }
                 }
             }
+            InvAction::CreateBomTattoos(ids) => self.open_batch_tattoos(ids),
             InvAction::PrepareOutfit(folder) => {
                 for command in self
                     .appearance_ui

@@ -430,6 +430,16 @@ fn build_mode(
     );
     c.slot("new", 0);
     creation(&mut c, &new, to.unwrap_or_default(), can_create);
+    if all || !background && ids.iter().all(|id| rules::is_tattoo_texture(inv, *id)) {
+        c.add(
+            "create-bom-tattoos",
+            TEXT,
+            "plus",
+            aurora_i18n::tr!("batch-tattoo-title"),
+            ready && ids.iter().any(|id| rules::tattoo_source(inv, *id).is_some()),
+            Command::Invoke(InvAction::CreateBomTattoos(ids.clone())),
+        );
+    }
     if trash_root && !all {
         c.add(
             "empty-trash",
@@ -1464,6 +1474,30 @@ mod tests {
         crate::world::inventory::demo::seed(&mut inv, Uuid::from_u128(2));
         inv
     }
+    #[test]
+    fn batch_tattoos_menu_requires_texture_selection_and_at_least_one_authorized_source() {
+        let mut inv = inventory();
+        let texture = Uuid::from_u128(8104);
+        let link = Uuid::from_u128(8113);
+        inv.items.get_mut(&link).unwrap().asset_id = texture;
+        let prefs = InventoryPreferences::default();
+        let mut st = InventoryUi::default();
+        st.selection.extend([texture, link]);
+        let menu = build(&inv, texture, &st, &prefs, &facts());
+        let entry = menu.entries.iter().find(|e| e.id == "create-bom-tattoos").unwrap();
+        assert!(entry.enabled);
+        assert!(menu.commands.iter().any(|command| matches!(
+            command, Some(Command::Invoke(InvAction::CreateBomTattoos(ids))) if ids == &[texture, link]
+        )));
+
+        inv.items.get_mut(&texture).unwrap().owner_mask &= !rules::TRANSFER;
+        let menu = build(&inv, texture, &st, &prefs, &facts());
+        assert!(menu.entries.iter().any(|e| e.id == "create-bom-tattoos" && !e.enabled));
+        st.selection.insert(Uuid::from_u128(8105));
+        let menu = build(&inv, texture, &st, &prefs, &facts());
+        assert!(!menu.entries.iter().any(|e| e.id == "create-bom-tattoos"));
+    }
+
     #[test]
     fn marketplace_inbox_share_menu_checks_transfer_independently_of_rename() {
         let mut inv = inventory();

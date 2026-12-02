@@ -3041,12 +3041,13 @@ impl Session<'_> {
                 copy_name,
             } => self.save_wearable(request, *item, data, copy_name),
             NetCommand::CreateInventoryWearable {
+                request,
                 parent,
                 kind,
                 name,
                 data,
                 permissions,
-            } => self.create_wearable(parent, kind, name, data, permissions),
+            } => self.create_wearable(request, parent, kind, name, data, permissions),
             NetCommand::CreateSettingsItem {
                 request,
                 parent,

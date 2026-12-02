@@ -17187,3 +17187,26 @@ ao-tile-swimming = Swimming
 ao-tile-water-walk = Walk on water
 toolbar-item-source = Inventory item: { $name }
 toolbar-item-restricted = Only a landmark or an environment you hold with full permissions (copy, modify, transfer) can become a button.
+
+## Create BOM Tattoos
+
+batch-tattoo-title = Create BOM Tattoos
+batch-tattoo-placement = Texture placement
+batch-tattoo-head = Head
+batch-tattoo-upper = Upper Body
+batch-tattoo-lower = Lower Body
+batch-tattoo-prefix = Prefix
+batch-tattoo-suffix = Suffix
+batch-tattoo-folder = Destination folder
+batch-tattoo-filter = Filter folders
+batch-tattoo-invalid-folder = The destination folder no longer accepts new items.
+batch-tattoo-restricted = A texture with copy, modify, and transfer permissions is required.
+batch-tattoo-interrupted = Connection ended. Check inventory before trying again.
+batch-tattoo-progress = { $done }/{ $total } processed · { $created } created · { $failed } failed
+batch-tattoo-created = Created { $name }
+batch-tattoo-failed = { $name } — { $reason }
+batch-tattoo-demo-second = Demo Gradient Texture
+batch-tattoo-demo-rejected = Demo Rejected Texture
+batch-tattoo-demo-restricted = Demo Restricted Texture
+batch-tattoo-unconfirmed = The server did not confirm the tattoo and its permissions. Check inventory before trying again.
+batch-tattoo-name-too-long = The name with its prefix and suffix exceeds 63 characters.

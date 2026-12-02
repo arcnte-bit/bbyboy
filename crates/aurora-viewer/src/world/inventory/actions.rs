@@ -578,6 +578,22 @@ pub fn name(inv: &Inventory, id: Uuid) -> String {
         .or_else(|| inv.folders.get(&id).map(|f| f.info.name.clone()))
         .unwrap_or_default()
 }
+/// Only actual inventory textures (including texture links), outside Trash.
+pub(crate) fn is_tattoo_texture(inv: &Inventory, id: Uuid) -> bool {
+    !in_type(inv, id, 14)
+        && original(inv, id).is_some_and(|id| !in_type(inv, id, 14) && inv.items.get(&id).is_some_and(|item| item.asset_type == 0))
+}
+
+/// A new transferable wearable embeds the source asset, so require the
+/// same full rights used when exposing texture IDs outside their item.
+pub(crate) fn tattoo_source(inv: &Inventory, id: Uuid) -> Option<Uuid> {
+    if !is_tattoo_texture(inv, id) {
+        return None;
+    }
+    let texture = inv.items.get(&original(inv, id)?)?;
+    (texture.base_mask & held(inv, texture) & FULL == FULL && !texture.asset_id.is_nil()).then_some(texture.asset_id)
+}
+
 pub fn clean_name(name: &str) -> Result<String, String> {
     // Shared with received names and RLVa paths: character prevalidation
     // belongs to the editor, not to this structural/length check.

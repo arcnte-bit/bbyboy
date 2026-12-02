@@ -4205,6 +4205,13 @@ start of its pass and lends it through the egui context at the end, so a
 picker drawn before or after that pass, in any viewport, draws the menu on its
 row; what the menu did reaches the inventory at its next pass.
 
+The inventory context catalogue routes **Create BOM Tattoos** to
+`app/batch_tattoos.rs`. A batch holds the selected item IDs and checks
+source permissions and destination before each upload. The wearable template
+supplies empty slots and the wearable editor supplies the tint channels. The inventory upload session correlates
+the new item and any permission update before returning a result to the batch.
+The next request starts after that response, without a Current Outfit change.
+
 The `ui/inventory/move_to.rs` picker offers the destinations of
 "Move to…" for the original selection, with a filter by name and
 paths. The list is computed in parallel, guarded by generation and drawn

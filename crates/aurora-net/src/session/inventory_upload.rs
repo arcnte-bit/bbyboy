@@ -22,10 +22,35 @@ use uuid::Uuid;
 #[derive(Default)]
 pub(super) struct Uploads {
     assets: HashMap<Uuid, Upload>,
+    creations: HashMap<u32, Creation>,
     pub(super) wearable_copies: HashMap<u32, super::wearable_save::Pending>,
 }
 
+struct Creation {
+    request: Uuid,
+    asset: Uuid,
+    parent: Uuid,
+    kind: u8,
+    permissions: Option<crate::inventory::upload::Permissions>,
+    permission_item: Option<Uuid>,
+    started: Instant,
+}
+
+impl Creation {
+    fn matches(&self, item: &crate::inventory::InvItem, owner: Uuid) -> bool {
+        !item.id.is_nil()
+            && item.asset_id == self.asset
+            && item.parent == self.parent
+            && item.owner == owner
+            && item.asset_type == if self.kind < 4 { 13 } else { 5 }
+            && item.inv_type == 18
+            && item.flags & 0xff == u32::from(self.kind)
+            && self.permission_item.is_none_or(|id| id == item.id)
+    }
+}
+
 struct Upload {
+    creation_request: Option<Uuid>,
     permissions: Option<crate::inventory::upload::Permissions>,
     transaction: Uuid,
     parent: Uuid,
@@ -98,6 +123,7 @@ impl Session<'_> {
         self.inventory_uploads.assets.insert(
             asset,
             Upload {
+                creation_request: None,
                 transaction,
                 parent: pending.item.parent,
                 kind: 0,
@@ -142,6 +168,7 @@ impl Session<'_> {
         self.inventory_uploads.assets.insert(
             asset,
             Upload {
+                creation_request: None,
                 transaction,
                 parent: upload.folder,
                 kind: 255,
@@ -159,6 +186,7 @@ impl Session<'_> {
     }
     pub(super) fn create_wearable(
         &mut self,
+        request: Option<Uuid>,
         parent: Uuid,
         kind: u8,
         name: String,
@@ -166,11 +194,9 @@ impl Session<'_> {
         permissions: Option<crate::inventory::upload::Permissions>,
     ) {
         if kind >= 17 || data.is_empty() || data.len() > 64 * 1024 || self.inventory_uploads.assets.len() >= 8 {
-            emit(
-                self.sh,
-                NetEvent::InventoryOperationFailed(
-                    aurora_i18n::tr!("session-inventory-upload-creation-denied-invalid-type-size-or-upload-count").into(),
-                ),
+            self.wearable_creation_failed(
+                request,
+                aurora_i18n::tr!("session-inventory-upload-creation-denied-invalid-type-size-or-upload-count"),
             );
             return;
         }
@@ -189,6 +215,7 @@ impl Session<'_> {
         self.inventory_uploads.assets.insert(
             asset,
             Upload {
+                creation_request: request,
                 transaction,
                 parent,
                 kind,
@@ -203,6 +230,59 @@ impl Session<'_> {
             },
         );
         self.send_main(&m, true);
+    }
+
+    fn wearable_creation_failed(&self, request: Option<Uuid>, reason: &str) {
+        let event = if let Some(request) = request {
+            NetEvent::WearableCreated {
+                request,
+                result: Err(reason.to_owned()),
+            }
+        } else {
+            NetEvent::InventoryOperationFailed(reason.to_owned())
+        };
+        emit(self.sh, event);
+    }
+
+    pub(super) fn wearable_created(&mut self, callback: u32, item: &crate::inventory::InvItem) {
+        let Some(mut pending) = self.inventory_uploads.creations.remove(&callback) else {
+            return;
+        };
+        let valid = pending.matches(item, self.agent_id());
+        let mismatched = pending.permissions.filter(|rights| {
+            item.group_mask != rights.group & item.owner_mask
+                || item.everyone_mask != rights.everyone & item.owner_mask
+                || item.next_owner_mask != rights.next_owner & item.owner_mask
+        });
+        if valid
+            && let Some(rights) = mismatched
+            && pending.permission_item.is_none()
+        {
+            let callback = self.inventory_callback(false);
+            let mut message = UpdateInventoryItem::default();
+            message.agent_data.agent_id = self.agent_id();
+            message.agent_data.session_id = self.session_id();
+            message.agent_data.transaction_id = Uuid::new_v4();
+            message
+                .inventory_data
+                .push(super::asset_imports::permission_update(item, rights, callback));
+            pending.permission_item = Some(item.id);
+            pending.started = Instant::now();
+            self.inventory_uploads.creations.insert(callback, pending);
+            self.send_main(&message, true);
+            return;
+        }
+        if valid && mismatched.is_none() {
+            emit(
+                self.sh,
+                NetEvent::WearableCreated {
+                    request: pending.request,
+                    result: Ok(item.clone()),
+                },
+            );
+        } else {
+            self.wearable_creation_failed(Some(pending.request), aurora_i18n::tr!("batch-tattoo-unconfirmed"));
+        }
     }
 
     /// LLFloaterReporter::uploadImage: the screenshot as a temporary texture
@@ -224,6 +304,7 @@ impl Session<'_> {
         self.inventory_uploads.assets.insert(
             asset,
             Upload {
+                creation_request: None,
                 transaction,
                 parent: Uuid::nil(),
                 kind: 255,
@@ -350,23 +431,35 @@ impl Session<'_> {
                 }
                 return Ok(true);
             }
-            if !m.asset_block.success {
-                emit(
-                    self.sh,
-                    NetEvent::InventoryOperationFailed(
-                        aurora_i18n::tr!("session-inventory-upload-the-server-rejected-the-new-clothing-asset").into(),
-                    ),
+            if !m.asset_block.success || upload.creation_request.is_some() && m.asset_block.type_ != upload.asset_type() {
+                self.wearable_creation_failed(
+                    upload.creation_request,
+                    aurora_i18n::tr!("session-inventory-upload-the-server-rejected-the-new-clothing-asset"),
                 );
                 return Ok(true);
             }
+            let asset = m.asset_block.uuid;
             let mut m = CreateInventoryItem::default();
             m.agent_data.agent_id = self.agent_id();
             m.agent_data.session_id = self.session_id();
             m.inventory_block.folder_id = upload.parent;
-            m.inventory_block.callback_id = self.inventory_callback(true);
+            m.inventory_block.callback_id = self.inventory_callback(upload.creation_request.is_none());
             m.inventory_block.transaction_id = upload.transaction;
             m.inventory_block.next_owner_mask = upload.permissions.map_or(0x7fff_ffff, |rights| rights.next_owner);
-            if let Some(rights) = upload.permissions {
+            if let Some(request) = upload.creation_request {
+                self.inventory_uploads.creations.insert(
+                    m.inventory_block.callback_id,
+                    Creation {
+                        request,
+                        asset,
+                        parent: upload.parent,
+                        kind: upload.kind,
+                        permissions: upload.permissions,
+                        permission_item: None,
+                        started: Instant::now(),
+                    },
+                );
+            } else if let Some(rights) = upload.permissions {
                 self.remember_creation_permissions(
                     m.inventory_block.callback_id,
                     upload.parent,
@@ -410,6 +503,7 @@ impl Session<'_> {
                     );
                     return Ok(true);
                 }
+                let creation = removed.as_ref().and_then(|u| u.creation_request);
                 if let Some((request, _)) = removed.and_then(|u| u.import) {
                     emit(
                         self.sh,
@@ -420,11 +514,9 @@ impl Session<'_> {
                     );
                     return Ok(true);
                 }
-                emit(
-                    self.sh,
-                    NetEvent::InventoryOperationFailed(
-                        aurora_i18n::tr!("session-inventory-upload-the-clothing-upload-was-interrupted").into(),
-                    ),
+                self.wearable_creation_failed(
+                    creation,
+                    aurora_i18n::tr!("session-inventory-upload-the-clothing-upload-was-interrupted"),
                 );
                 return Ok(true);
             }
@@ -436,6 +528,7 @@ impl Session<'_> {
         let mut retry = Vec::new();
         let mut failed = false;
         let mut imports = Vec::new();
+        let mut creations = Vec::new();
         let mut wearables = Vec::new();
         let mut reports = 0;
         self.inventory_uploads.assets.retain(|id, u| {
@@ -450,6 +543,8 @@ impl Session<'_> {
                     reports += 1;
                 } else if let Some((request, _)) = &u.import {
                     imports.push(*request);
+                } else if let Some(request) = u.creation_request {
+                    creations.push(request);
                 } else if u.wearable.is_none() {
                     failed = true;
                 }
@@ -470,6 +565,8 @@ impl Session<'_> {
                         reports += 1;
                     } else if let Some((request, _)) = &u.import {
                         imports.push(*request);
+                    } else if let Some(request) = u.creation_request {
+                        creations.push(request);
                     } else if u.wearable.is_none() {
                         failed = true;
                     }
@@ -519,6 +616,17 @@ impl Session<'_> {
                 },
             );
         }
+        self.inventory_uploads.creations.retain(|_, pending| {
+            if pending.started.elapsed() > Duration::from_secs(60) {
+                creations.push(pending.request);
+                false
+            } else {
+                true
+            }
+        });
+        for request in creations {
+            self.wearable_creation_failed(Some(request), aurora_i18n::tr!("batch-tattoo-unconfirmed"));
+        }
         if failed {
             emit(
                 self.sh,
@@ -549,6 +657,79 @@ mod tests {
         session
             .dispatch_inventory_upload(from, &parse_packet(&bytes).expect("packet"))
             .expect("upload dispatch")
+    }
+
+    #[tokio::test]
+    async fn tracked_wearable_creation_waits_for_the_item_and_permission_confirmation() {
+        use crate::inventory::{InvItem, upload::Permissions};
+
+        let socket = Arc::new(UdpSocket::bind("127.0.0.1:0").await.unwrap());
+        socket.writable().await.unwrap();
+        let simulator = UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let main = simulator.local_addr().unwrap();
+        let (events, received) = crossbeam_channel::unbounded();
+        let shared = super::super::event_queue_tests::shared(crate::EventSender(events));
+        let mut session = super::super::event_queue_tests::two_regions(&shared, socket, main, "127.0.0.1:9".parse().unwrap());
+        let request = Uuid::new_v4();
+        let folder = Uuid::new_v4();
+        let rights = Permissions {
+            group: 0x8000,
+            everyone: 0,
+            next_owner: 0x2000,
+        };
+        session.create_wearable(Some(request), folder, 14, "Tattoo".into(), vec![1, 2, 3], Some(rights));
+        let upload: AssetUploadRequest = receive(&simulator).await;
+        let asset = *session.inventory_uploads.assets.keys().next().unwrap();
+        assert_eq!(upload.asset_block.asset_data, [1, 2, 3]);
+
+        let mut complete = AssetUploadComplete::default();
+        complete.asset_block.uuid = asset;
+        complete.asset_block.type_ = 5;
+        complete.asset_block.success = true;
+        assert!(dispatch(&mut session, main, &complete));
+        let create: CreateInventoryItem = receive(&simulator).await;
+        assert_eq!(create.inventory_block.folder_id, folder);
+        assert_eq!(create.inventory_block.transaction_id, upload.asset_block.transaction_id);
+        assert_eq!(create.inventory_block.wearable_type, 14);
+        assert_eq!(create.inventory_block.next_owner_mask, rights.next_owner);
+        assert!(received.is_empty());
+
+        let mut item = InvItem {
+            id: Uuid::new_v4(),
+            asset_id: asset,
+            parent: folder,
+            owner: session.agent_id(),
+            owner_mask: 0x7fff_ffff,
+            next_owner_mask: rights.next_owner,
+            asset_type: 5,
+            inv_type: 18,
+            flags: 14,
+            ..Default::default()
+        };
+        let callback = create.inventory_block.callback_id;
+        assert!(
+            !session.inventory_callbacks[&callback].1,
+            "tracked results avoid the generic new-item UI"
+        );
+        session.asset_created(callback.wrapping_add(100), &item);
+        assert!(received.is_empty());
+        session.asset_created(callback, &item);
+        let edit: UpdateInventoryItem = receive(&simulator).await;
+        assert_eq!(edit.inventory_data[0].group_mask, rights.group);
+        assert!(received.is_empty(), "item existence alone does not confirm permissions");
+
+        let permission_callback = edit.inventory_data[0].callback_id;
+        item.group_mask = rights.group;
+        session.asset_created(permission_callback, &item);
+        assert!(matches!(
+            received.try_recv().unwrap().1,
+            NetEvent::WearableCreated { request: reply, result: Ok(created) } if reply == request && created.id == item.id
+        ));
+        session.asset_created(permission_callback, &item);
+        assert!(received.is_empty(), "a duplicate callback does not complete twice");
+
+        session.create_wearable(Some(request), folder, 17, "Invalid".into(), vec![1], None);
+        assert!(matches!(received.try_recv().unwrap().1, NetEvent::WearableCreated { request: reply, result: Err(_) } if reply == request));
     }
 
     #[tokio::test]

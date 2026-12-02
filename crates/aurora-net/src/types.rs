@@ -1512,6 +1512,10 @@ pub enum NetEvent {
         request: crate::slm::SlmRequest,
         reply: crate::slm::SlmReply,
     },
+    WearableCreated {
+        request: Uuid,
+        result: Result<crate::inventory::InvItem, String>,
+    },
     InventoryContentSaved {
         request: Uuid,
         item: Uuid,
@@ -2610,6 +2614,8 @@ pub enum NetCommand {
         copy_name: Option<String>,
     },
     CreateInventoryWearable {
+        /// When present, report the confirmed item or failure as WearableCreated.
+        request: Option<Uuid>,
         parent: Uuid,
         kind: u8,
         name: String,

@@ -757,6 +757,7 @@ impl Session<'_> {
     }
 
     pub(super) fn asset_created(&mut self, callback: u32, item: &InvItem) {
+        self.wearable_created(callback, item);
         if let Some(pending) = self.asset_imports.creation_permissions.remove(&callback)
             && let Some(update) = pending.update(item, self.agent_id())
         {

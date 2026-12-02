@@ -17196,3 +17196,26 @@ ao-tile-swimming = Nage
 ao-tile-water-walk = Marcher sur l’eau
 toolbar-item-source = Élément de l’inventaire : { $name }
 toolbar-item-restricted = Seul un repère ou un environnement que vous possédez avec tous les droits (copier, modifier, transférer) peut devenir un bouton.
+
+## Create BOM Tattoos
+
+batch-tattoo-title = Créer des tatouages BOM
+batch-tattoo-placement = Emplacement de la texture
+batch-tattoo-head = Tête
+batch-tattoo-upper = Haut du corps
+batch-tattoo-lower = Bas du corps
+batch-tattoo-prefix = Préfixe
+batch-tattoo-suffix = Suffixe
+batch-tattoo-folder = Dossier de destination
+batch-tattoo-filter = Filtrer les dossiers
+batch-tattoo-invalid-folder = Le dossier de destination n’accepte plus de nouveaux éléments.
+batch-tattoo-restricted = Une texture avec les droits de copie, de modification et de transfert est requise.
+batch-tattoo-interrupted = Connexion terminée. Vérifiez l’inventaire avant de réessayer.
+batch-tattoo-progress = { $done }/{ $total } traités · { $created } créés · { $failed } échecs
+batch-tattoo-created = { $name } créé
+batch-tattoo-failed = { $name } — { $reason }
+batch-tattoo-demo-second = Texture de dégradé de démonstration
+batch-tattoo-demo-rejected = Texture de démonstration refusée
+batch-tattoo-demo-restricted = Texture de démonstration à droits limités
+batch-tattoo-unconfirmed = Le serveur n’a pas confirmé le tatouage et ses autorisations. Vérifiez l’inventaire avant de réessayer.
+batch-tattoo-name-too-long = Le nom avec son préfixe et son suffixe dépasse 63 caractères.
