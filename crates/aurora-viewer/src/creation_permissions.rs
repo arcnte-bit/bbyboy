@@ -278,6 +278,7 @@ mod tests {
         defaults.wearables.transfer = false;
         let snapshot = defaults.wearables.permissions();
         let mut wearable = NetCommand::CreateInventoryWearable {
+            request: None,
             parent: uuid::Uuid::from_u128(1),
             kind: 0,
             name: "Shape".into(),

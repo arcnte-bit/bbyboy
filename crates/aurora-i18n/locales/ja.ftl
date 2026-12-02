@@ -16969,3 +16969,26 @@ ao-cycle-off = オフ
 ao-switches-every = { $time }ごとに切り替え
 ao-tile-swimming = 水泳
 ao-tile-water-walk = 水上歩行
+
+## Create BOM Tattoos
+
+batch-tattoo-title = BOM タトゥーを作成
+batch-tattoo-placement = テクスチャの適用部位
+batch-tattoo-head = 頭
+batch-tattoo-upper = 上半身
+batch-tattoo-lower = 下半身
+batch-tattoo-prefix = 接頭辞
+batch-tattoo-suffix = 接尾辞
+batch-tattoo-folder = 保存先フォルダー
+batch-tattoo-filter = フォルダーを絞り込む
+batch-tattoo-invalid-folder = 保存先フォルダーに新規アイテムを作成できなくなりました。
+batch-tattoo-restricted = コピー、修正、譲渡が可能なテクスチャが必要です。
+batch-tattoo-interrupted = 接続が終了しました。再試行する前にインベントリを確認してください。
+batch-tattoo-progress = { $done }/{ $total } 件処理済み · 作成 { $created } 件 · 失敗 { $failed } 件
+batch-tattoo-created = { $name } を作成しました
+batch-tattoo-failed = { $name } — { $reason }
+batch-tattoo-demo-second = デモのグラデーションテクスチャ
+batch-tattoo-demo-rejected = 作成拒否デモ用テクスチャ
+batch-tattoo-demo-restricted = 権限制限付きデモ用テクスチャ
+batch-tattoo-unconfirmed = サーバーがタトゥーとその権限を確認できませんでした。再試行する前にインベントリを確認してください。
+batch-tattoo-name-too-long = 接頭辞と接尾辞を含む名前が63文字を超えています。

@@ -185,6 +185,7 @@ impl App {
                 self.settings.inventory.creation_permissions.wearables.permissions(),
             ) {
                 Ok(data) => self.send(NetCommand::CreateInventoryWearable {
+                    request: None,
                     parent,
                     kind: KIND,
                     name,

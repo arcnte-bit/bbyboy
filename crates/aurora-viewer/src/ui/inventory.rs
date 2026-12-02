@@ -260,6 +260,7 @@ pub enum InvAction {
         kind: NewItem,
         name: String,
     },
+    CreateBomTattoos(Vec<Uuid>),
     PrepareOutfit(Uuid),
     Appearance(crate::world::appearance::Action),
     Animation {

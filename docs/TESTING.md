@@ -7398,6 +7398,7 @@ before (`amis`, `groupes`, `repere`, `historique`…) are still accepted.
 | `AURORA_DEMO_AVATAR_HEALTH=undeform\|refresh` | Me › Avatar health's Undeform avatar or Refresh attachments at frame 600 |
 | `AURORA_DEMO_RELOAD_AVATAR=other\|self` | "Reload avatar" of the right-click menu, on the other avatar or ours |
 | `AURORA_DEMO_INVENTORY=<mode>` | Synthetic inventory, animation playback previews, link type icons, system folder icons, a new account's missing system folders, lost inventory recovery, menus, layout notecards, filters, drag feedback, windows, keyboard, IME type-ahead, search selection and advanced search; `aurora…` modes show Aurora's window at each width |
+| `AURORA_DEMO_INVENTORY=batch-tattoos` | Multi-select inventory textures for the BOM tattoo creator |
 | `AURORA_DEMO_INVENTORY_FAULT=<mode>` | The `big:…,fetch` demo's intended AIS failures: `transient[=<n>]`, `too-big`, `limit=<n>` |
 | `AURORA_DEMO_GESTURES=manager\|editor\|numpad\|chat-keys\|play\|replay\|once\|channel\|channel-replace\|completion\|completion-send\|list\|communicate\|communicate-open\|delete` | Gesture manager, editor, numeric and focused-chat shortcuts, playback, back-to-back replays, commands to worn scripts and replacements on a channel, completion, the chat bar's list of gestures and menu access |
 | `AURORA_DEMO_IMPORTS=<mode>` | Import window and synthetic assets; `launcher` / `settings` open empty tabs; `icon-bar` opens the import floating block; `type-*` opens independent type windows |
@@ -17218,6 +17219,30 @@ screen-only/half/quarter exterior are Water 0.151/0.155/0.128 ms and total GPU
 1.16/1.08/1.17 ms, all at the 60 FPS cap. CPU parameter work is
 0.10/0.09/0.10 ms. Shared desktop load varies; these local simple-scene
 observations do not establish a general speedup or a busy-grid cost.
+
+### Batch BOM tattoo creator
+
+Run from the feature worktree on Windows using PowerShell:
+
+```powershell
+$env:AURORA_DEMO = "1"
+$env:AURORA_DEMO_INVENTORY = "batch-tattoos"
+cargo run --locked -p aurora-viewer -- --title "Test batch-bom-tattoos"
+```
+
+1. The demo selects four texture entries in Inventory. Right-click one of
+   the selected textures and choose **Create BOM Tattoos**.
+2. Confirm **Head** is selected. Enter a prefix and a suffix, then filter and
+   select a different destination folder. Double-click the submit button to
+   check that only one batch is started.
+3. Expect four processed rows, two created items, one simulated upload
+   rejection, and one texture permission refusal. Check that exactly two
+   items with the requested names appear in the chosen folder. The Worn tab
+   and the Current Outfit should contain no new entry.
+4. Repeat for **Upper Body** and **Lower Body**, also trying with empty
+   prefix and suffix. Open each created tattoo in the wearable editor to
+   check its selected texture slot, unused slots and white tint. Try both
+   inventory layouts and a mixed selection containing a non-texture item.
 
 ### Received inventory filing
 
